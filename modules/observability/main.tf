@@ -16,7 +16,7 @@ locals {
   has_dlq      = var.dlq_queue_name != null
   has_db       = var.db_instance_identifier != null
 
-  region = data.aws_region.current.id
+  region = data.aws_region.current.region
 }
 
 data "aws_region" "current" {}
