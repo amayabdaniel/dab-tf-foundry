@@ -78,3 +78,46 @@ run "no_rds_egress_rule_declared" {
     error_message = "sanity — SG still plans without any egress rule."
   }
 }
+
+# A guardrail that only notices an oversized instance once it is running is a
+# bill, not a control. These prove the policy refuses the plan instead.
+run "reject_instance_class_outside_guardrail" {
+  command = plan
+
+  variables {
+    allowed_instance_types = ["db.t4g.micro", "db.t4g.small"]
+    instance_class         = "db.r6g.8xlarge"
+  }
+
+  expect_failures = [aws_db_instance.this]
+}
+
+run "accept_instance_class_within_guardrail" {
+  command = plan
+
+  variables {
+    allowed_instance_types = ["db.t4g.micro", "db.t4g.small"]
+    instance_class         = "db.t4g.small"
+  }
+
+  assert {
+    condition     = aws_db_instance.this.instance_class == "db.t4g.small"
+    error_message = "an allowed instance class must pass the guardrail"
+  }
+}
+
+# The default is an empty list, so callers that never set the guardrail keep
+# working — adding the control is not a breaking change.
+run "empty_guardrail_list_is_unrestricted" {
+  command = plan
+
+  variables {
+    allowed_instance_types = []
+    instance_class         = "db.r6g.8xlarge"
+  }
+
+  assert {
+    condition     = aws_db_instance.this.instance_class == "db.r6g.8xlarge"
+    error_message = "an empty allowed list must not restrict anything"
+  }
+}

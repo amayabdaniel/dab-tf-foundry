@@ -41,3 +41,19 @@ run "valid_configuration_creates_budget" {
     error_message = "Budget must follow foundry-guardrails-{env}-monthly pattern."
   }
 }
+
+# The policy has to be able to leave the module. Before this output existed,
+# allowed_instance_types was declared, read by nothing and exported nowhere —
+# a guardrail no caller could enforce.
+run "publishes_allowed_instance_types_for_downstream_enforcement" {
+  command = plan
+
+  variables {
+    allowed_instance_types = ["db.t4g.micro", "db.r6g.large"]
+  }
+
+  assert {
+    condition     = output.allowed_instance_types == tolist(["db.t4g.micro", "db.r6g.large"])
+    error_message = "guardrails must publish allowed_instance_types unchanged so the database module can enforce it"
+  }
+}

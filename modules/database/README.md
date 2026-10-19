@@ -32,6 +32,11 @@ module "my_database" {
   db_name           = "myservice"
   multi_az          = true
 
+  # Enforce the environment's instance-class policy at plan time. Omit it and
+  # the module is unrestricted; AWS Config would then only flag an oversized
+  # instance after it is already running.
+  allowed_instance_types = module.guardrails.allowed_instance_types
+
   alarm_actions = [var.alarm_sns_topic_arn]
 }
 ```

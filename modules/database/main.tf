@@ -127,6 +127,19 @@ resource "aws_db_instance" "this" {
   final_snapshot_identifier  = var.environment == "prod" ? "${local.name_prefix}-final" : null
 
   tags = local.all_tags
+
+  # Preventive, not detective: AWS Config flags an oversized instance after it is
+  # running and billing, whereas this refuses the plan. An empty list means
+  # unrestricted, so adding the check breaks no existing caller.
+  lifecycle {
+    precondition {
+      condition = length(var.allowed_instance_types) == 0 || contains(var.allowed_instance_types, var.instance_class)
+      error_message = format(
+        "instance_class %q is not permitted by guardrails. Allowed: %s.",
+        var.instance_class, join(", ", var.allowed_instance_types)
+      )
+    }
+  }
 }
 
 # -----------------------------------------------------------------------------

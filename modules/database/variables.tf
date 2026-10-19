@@ -39,6 +39,12 @@ variable "instance_class" {
   default     = "db.t4g.micro"
 }
 
+variable "allowed_instance_types" {
+  description = "Instance classes this database may use. An empty list means unrestricted. Populate it from the guardrails module's allowed_instance_types output."
+  type        = list(string)
+  default     = []
+}
+
 variable "engine_version" {
   description = "PostgreSQL engine version."
   type        = string

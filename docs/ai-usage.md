@@ -43,9 +43,10 @@ AI (Claude) was used as a development accelerator for this project. Specifically
 
 - `terraform fmt -recursive` for formatting consistency
 - `terraform validate` for syntax and reference correctness (all 6 modules and 3 components)
-- **Native Terraform tests** (`terraform test`) for all 6 modules using `mock_provider` — 22 tests covering:
+- **Native Terraform tests** (`terraform test`) for all 6 modules using `mock_provider`, covering:
   - Variable validation rules (rejecting invalid names, environments, CPU values, timeout ranges)
   - Plan-level assertions (verifying resource naming conventions, attribute values)
+  - Preventive guardrails (rejecting an RDS instance class outside the allowed list at plan time)
   - Tests run without AWS credentials using mock providers
 - CI/CD pipeline (`.github/workflows/terraform.yml`) runs both validation and tests in matrix strategy
 - Manual review of all IAM policy documents

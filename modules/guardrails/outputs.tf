@@ -3,6 +3,11 @@ output "permissions_boundary_arn" {
   value       = aws_iam_policy.permissions_boundary.arn
 }
 
+output "allowed_instance_types" {
+  description = "RDS instance classes permitted by this environment's guardrails. Wire this into the database module's allowed_instance_types input so the policy is enforced at plan time, not merely detected after an instance is already running."
+  value       = var.allowed_instance_types
+}
+
 output "budget_name" {
   description = "Name of the AWS budget."
   value       = aws_budgets_budget.environment.name
