@@ -42,6 +42,42 @@ run "valid_configuration_creates_budget" {
   }
 }
 
+# Positive tests on non-default environment allowlist members — narrowing
+# `contains(["dev", "staging", "prod"], var.environment)` to
+# `var.environment == "dev"` would pass every rejection test and the two
+# `valid_configuration_creates_*` tests while silently rejecting staging
+# and prod. Guardrails is the one module whose job IS to enforce per-env
+# policy, so an env validation that doesn't admit staging or prod is
+# especially insidious — the budget and permissions boundary would stop
+# shipping to the envs they were written for.
+# feedback_positive_test_non_default_allowlist (2026-11-17).
+
+run "accepts_staging_environment" {
+  command = plan
+
+  variables {
+    environment = "staging"
+  }
+
+  assert {
+    condition     = aws_budgets_budget.environment.name == "foundry-guardrails-staging-monthly"
+    error_message = "staging must be accepted by the environment allowlist."
+  }
+}
+
+run "accepts_prod_environment" {
+  command = plan
+
+  variables {
+    environment = "prod"
+  }
+
+  assert {
+    condition     = aws_budgets_budget.environment.name == "foundry-guardrails-prod-monthly"
+    error_message = "prod must be accepted by the environment allowlist."
+  }
+}
+
 # The policy has to be able to leave the module. Before this output existed,
 # allowed_instance_types was declared, read by nothing and exported nowhere —
 # a guardrail no caller could enforce.

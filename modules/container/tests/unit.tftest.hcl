@@ -114,6 +114,68 @@ run "valid_api_with_load_balancer" {
   }
 }
 
+# Positive tests on non-default allowlist members. The environment and cpu
+# validations both use `contains(ALLOWLIST, var.x)` with the test file's
+# default for the positive path. Narrowing either to `var.x == DEFAULT`
+# would pass every rejection test above (invalid values still rejected)
+# AND the existing `valid_*` tests (default survives the narrowing), while
+# silently rejecting staging, prod, and every non-256 CPU value. Only
+# positive tests on non-default members catch that mutation class.
+# feedback_positive_test_non_default_allowlist (2026-11-17).
+
+run "accepts_staging_environment" {
+  command = plan
+
+  variables {
+    environment = "staging"
+  }
+
+  assert {
+    condition     = aws_ecs_service.this.name == "test-svc-staging"
+    error_message = "staging must be accepted by the environment allowlist; a narrowed-to-dev validation would reject it here."
+  }
+}
+
+run "accepts_prod_environment" {
+  command = plan
+
+  variables {
+    environment = "prod"
+  }
+
+  assert {
+    condition     = aws_ecs_service.this.name == "test-svc-prod"
+    error_message = "prod must be accepted by the environment allowlist."
+  }
+}
+
+run "accepts_cpu_512_non_default" {
+  command = plan
+
+  variables {
+    cpu = 512
+  }
+
+  assert {
+    condition     = aws_ecs_task_definition.this.cpu == "512"
+    error_message = "cpu=512 must be accepted; a narrowed-to-256 validation would reject it here."
+  }
+}
+
+run "accepts_cpu_4096_non_default" {
+  command = plan
+
+  variables {
+    cpu    = 4096
+    memory = 8192
+  }
+
+  assert {
+    condition     = aws_ecs_task_definition.this.cpu == "4096"
+    error_message = "cpu=4096 must be accepted; two positive tests force an over-narrow mutation to include N-1 ORs to pass."
+  }
+}
+
 # Regression: enable_load_balancer=true with no alb_security_group_id must
 # fail at plan time via the resource precondition, not silently ship an SG
 # without any ingress rule (or worse, a fallback back to 0.0.0.0/0).

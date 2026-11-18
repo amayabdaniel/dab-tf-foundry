@@ -82,3 +82,34 @@ run "valid_configuration_creates_lambda" {
     error_message = "Default timeout must be 30."
   }
 }
+
+# Positive tests on non-default environment allowlist members — narrowing
+# the validation to `var.environment == "dev"` would pass every rejection
+# test above and `valid_configuration_creates_lambda` (default survives),
+# while silently rejecting staging and prod.
+# feedback_positive_test_non_default_allowlist (2026-11-17).
+run "accepts_staging_environment" {
+  command = plan
+
+  variables {
+    environment = "staging"
+  }
+
+  assert {
+    condition     = aws_lambda_function.this.function_name == "test-func-staging"
+    error_message = "staging must be accepted by the environment allowlist."
+  }
+}
+
+run "accepts_prod_environment" {
+  command = plan
+
+  variables {
+    environment = "prod"
+  }
+
+  assert {
+    condition     = aws_lambda_function.this.function_name == "test-func-prod"
+    error_message = "prod must be accepted by the environment allowlist."
+  }
+}

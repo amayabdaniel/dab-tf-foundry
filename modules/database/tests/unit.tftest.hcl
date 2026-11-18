@@ -79,6 +79,37 @@ run "no_rds_egress_rule_declared" {
   }
 }
 
+# Positive tests on non-default environment allowlist members. The env
+# validation `contains(["dev", "staging", "prod"], var.environment)` could
+# be narrowed to `var.environment == "dev"` and every rejection test
+# above would still pass while silently rejecting staging and prod.
+# feedback_positive_test_non_default_allowlist (2026-11-17).
+run "accepts_staging_environment" {
+  command = plan
+
+  variables {
+    environment = "staging"
+  }
+
+  assert {
+    condition     = aws_db_instance.this.identifier == "test-db-staging"
+    error_message = "staging must be accepted by the environment allowlist."
+  }
+}
+
+run "accepts_prod_environment" {
+  command = plan
+
+  variables {
+    environment = "prod"
+  }
+
+  assert {
+    condition     = aws_db_instance.this.identifier == "test-db-prod"
+    error_message = "prod must be accepted by the environment allowlist."
+  }
+}
+
 # A guardrail that only notices an oversized instance once it is running is a
 # bill, not a control. These prove the policy refuses the plan instead.
 run "reject_instance_class_outside_guardrail" {
