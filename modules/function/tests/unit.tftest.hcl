@@ -44,6 +44,15 @@ run "reject_invalid_environment" {
   expect_failures = [var.environment]
 }
 
+# timeout and memory_size each carry a two-conjunct range guard
+# (`>= N && <= M`). Pre-this-commit the file had one test per
+# variable, hitting one bound each — mutating the guard to drop
+# the untested conjunct passed every test in the suite. Each
+# variable now gets BOTH bounds tested. Grouped by variable so a
+# `terraform test` halt (first-failure stop) under a single-conjunct
+# mutation observes the other variable's tests PASSING before the
+# halt, which is the isolation evidence.
+
 run "reject_timeout_over_900" {
   command = plan
 
@@ -54,11 +63,31 @@ run "reject_timeout_over_900" {
   expect_failures = [var.timeout]
 }
 
+run "reject_timeout_below_1" {
+  command = plan
+
+  variables {
+    timeout = 0
+  }
+
+  expect_failures = [var.timeout]
+}
+
 run "reject_memory_below_128" {
   command = plan
 
   variables {
     memory_size = 64
+  }
+
+  expect_failures = [var.memory_size]
+}
+
+run "reject_memory_over_10240" {
+  command = plan
+
+  variables {
+    memory_size = 11000
   }
 
   expect_failures = [var.memory_size]
