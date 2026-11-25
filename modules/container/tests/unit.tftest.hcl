@@ -176,9 +176,19 @@ run "accepts_cpu_4096_non_default" {
   }
 }
 
-# Regression: enable_load_balancer=true with no alb_security_group_id must
-# fail at plan time via the resource precondition, not silently ship an SG
-# without any ingress rule (or worse, a fallback back to 0.0.0.0/0).
+# The container-port ingress precondition at main.tf:160 is a two-conjunct
+# guard: `var.alb_security_group_id != null && var.alb_security_group_id != ""`.
+# Pre-this-commit only the null branch was pinned (reject_*_without_*, below,
+# omits the variable — null). Deleting `&& var.alb_security_group_id != ""`
+# left the suite green while an operator passing "" shipped an ingress rule
+# referencing an empty SG id on the one rule whose job is making the ALB the
+# only path to the task. Two run blocks now, grouped as the two-conjunct pair.
+# Under a single-conjunct mutation terraform test halts at the first failure
+# in the file; adjacency makes "the other conjunct's probe is right there"
+# legible without a cross-file matrix, and the sibling at line ~95
+# (valid_api_with_load_balancer, real SG id) stays GREEN under either
+# mutation — that is the deliberately-green default-value sibling.
+
 run "reject_load_balancer_without_alb_sg" {
   command = plan
 
@@ -187,7 +197,23 @@ run "reject_load_balancer_without_alb_sg" {
     listener_arn           = "arn:aws:elasticloadbalancing:us-east-1:123456789012:listener/app/main/1234567890123456/1234567890123456"
     listener_rule_priority = 100
     path_patterns          = ["/api/v1/*"]
-    # alb_security_group_id deliberately unset
+    # alb_security_group_id deliberately unset — pins the `!= null` conjunct.
+  }
+
+  expect_failures = [
+    aws_vpc_security_group_ingress_rule.container_port,
+  ]
+}
+
+run "reject_load_balancer_with_empty_alb_sg" {
+  command = plan
+
+  variables {
+    enable_load_balancer   = true
+    listener_arn           = "arn:aws:elasticloadbalancing:us-east-1:123456789012:listener/app/main/1234567890123456/1234567890123456"
+    listener_rule_priority = 100
+    path_patterns          = ["/api/v1/*"]
+    alb_security_group_id  = "" # pins the `!= ""` conjunct.
   }
 
   expect_failures = [
