@@ -48,7 +48,30 @@ AI (Claude) was used as a development accelerator for this project. Specifically
   - Plan-level assertions (verifying resource naming conventions, attribute values)
   - Preventive guardrails (rejecting an RDS instance class outside the allowed list at plan time)
   - Tests run without AWS credentials using mock providers
+  - **47 run blocks across the 6 modules**, all passing (container 11, database 9,
+    function 9, observability 7, guardrails 6, queue 5) — measured 2026-12-14
 - CI/CD pipeline (`.github/workflows/terraform.yml`) runs both validation and tests in matrix strategy
 - Manual review of all IAM policy documents
+
+### What `terraform test` actually does on a failure (measured, v1.14.7)
+
+Worth writing down because the widely-repeated rule — *"`terraform test` stops at
+the first failing run block, so put independent claims in separate files"* — is
+only half right, and the half usually quoted is the wrong one. Measured on
+2026-12-14 against `modules/container`, which has 11 run blocks in one file:
+
+| injected into run block 4 | result |
+|---|---|
+| a failing **assertion** (`name == "FORCED-FAILURE"`) | `Failure! 10 passed, 1 failed` — every later block still ran |
+| an **error** (reference to an unsupported attribute) | `Failure! 3 passed, 1 failed, 7 skipped` |
+
+So the one-file-per-module layout is fine and nothing needs splitting; an
+assertion that fails does not cost coverage. An *error* does, and it costs it
+silently: `3 passed, 1 failed, 7 skipped` reads like a suite that mostly works,
+when seven claims simply were not evaluated. `terraform test` exits 1 either way,
+so the exit code cannot distinguish them.
+
+`make modules-test` therefore greps each module's summary for `skipped` and fails
+with an explicit line naming the module. A skipped assertion is not a passing one.
 - Cross-reference of AWS resource attributes against provider documentation
 - Review of module input/output contracts for consistency across compositions
