@@ -34,18 +34,42 @@ components-validate:
 # What needs catching is the second line: seven claims silently stopped being
 # checked, and "3 passed, 1 failed, 7 skipped" reads like a mostly-working
 # suite. A skipped assertion is not a passing one.
+#
+# Two more ways the loop could report a green it had not earned, both added
+# 2026-12-16 while porting the skipped-run-block guard above into gpu-lab,
+# which is where their absence showed up:
+#
+#   - `terraform test` in a module with no .tftest.hcl file exits 0, printing
+#     nothing a reader would notice. Deleting or renaming a test file would
+#     therefore read as a pass. All six modules here carry one today, so this
+#     was latent rather than live; "latent" is the state right before someone
+#     moves a file.
+#   - the loop itself can enumerate nothing. If modules/ were reorganised, the
+#     `for` would iterate zero directories and the target would succeed at
+#     measuring nothing, which is the exact shape this whole target exists to
+#     refuse.
 modules-test:
-	@rc=0; for dir in modules/*/; do \
+	@rc=0; found=0; for dir in modules/*/; do \
 		echo "==> Testing $$dir"; \
 		out=$$(cd $$dir && terraform init -backend=false > /dev/null 2>&1 && terraform test 2>&1); \
 		if [ $$? -ne 0 ]; then rc=1; fi; \
+		found=$$((found+1)); \
 		printf '%s\n' "$$out"; \
 		if printf '%s' "$$out" | grep -qE '[0-9]+ skipped'; then \
 			echo "    !! $$dir: run blocks were SKIPPED -- they did not pass, they did not run."; \
 			echo "       An error, not an assertion failure, aborts the rest of a file."; \
 			rc=1; \
 		fi; \
+		if ! printf '%s' "$$out" | grep -qE '[1-9][0-9]* passed'; then \
+			echo "    !! $$dir: reported no passing run block."; \
+			echo "       A module with no .tftest.hcl exits 0, same as one that ran and passed."; \
+			rc=1; \
+		fi; \
 	done; \
+	if [ $$found -eq 0 ]; then \
+		echo "!! no directory under modules/ was enumerated -- this target measured nothing."; \
+		rc=1; \
+	fi; \
 	exit $$rc
 
 test: validate modules-test
